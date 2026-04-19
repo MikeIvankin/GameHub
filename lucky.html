@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Lucky Roulette</title>
+
+<style>
+body{
+  margin:0;
+  font-family:Arial;
+  background:#0f172a;
+  color:white;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  height:100vh;
+}
+
+h1{margin-bottom:10px;}
+
+.wheel-container{
+  position:relative;
+  width:300px;
+  height:300px;
+}
+
+.wheel{
+  width:100%;
+  height:100%;
+  border-radius:50%;
+  border:5px solid white;
+  transition: transform 5s cubic-bezier(0.12, 0.85, 0.1, 1);
+  will-change: transform;
+}
+
+.pointer{
+  position:absolute;
+  top:-6px;
+  left:50%;
+  transform:translateX(-50%);
+  width:0;
+  height:0;
+
+  border-left:9px solid transparent;
+  border-right:9px solid transparent;
+  border-top:16px solid #cbd5e1;
+
+  filter: drop-shadow(0 0 3px black);
+  z-index:9999;
+}
+
+.spin-btn{
+  margin-top:20px;
+  padding:10px 20px;
+  border:none;
+  border-radius:8px;
+  cursor:pointer;
+  font-weight:bold;
+  background:linear-gradient(135deg,#f59e0b,#ef4444);
+  color:white;
+}
+
+.result{
+  margin-top:15px;
+  font-size:20px;
+  transition:0.3s;
+}
+
+.win{
+  color:#22c55e;
+  transform:scale(1.4);
+  text-shadow:0 0 20px #22c55e;
+}
+
+.lose{
+  color:#ef4444;
+  animation:shake 0.5s ease;
+}
+
+@keyframes shake{
+  0%{transform:translateX(0);}
+  25%{transform:translateX(-6px);}
+  50%{transform:translateX(6px);}
+  75%{transform:translateX(-4px);}
+  100%{transform:translateX(0);}
+}
+</style>
+</head>
+
+<body>
+
+<h1>🎡 Lucky Roulette</h1>
+
+<div class="wheel-container">
+  <div class="pointer"></div>
+  <canvas id="wheel" class="wheel" width="300" height="300"></canvas>
+</div>
+
+<button class="spin-btn" onclick="spin()">SPIN</button>
+
+<div class="result" id="result">Press spin</div>
+
+<script>
+
+const canvas=document.getElementById("wheel");
+const ctx=canvas.getContext("2d");
+const resultEl=document.getElementById("result");
+
+const segments=[
+  "LOSE","LOSE","LOSE","LOSE",
+  "LOSE","LOSE","LOSE","LOSE",
+  "LOSE","LOSE","LOSE","WIN"
+];
+
+const colors=["#ef4444","#1e293b"];
+
+let angle=0;
+let spinning=false;
+
+// 🎨 DRAW WHEEL
+function drawWheel(){
+  const arc=(2*Math.PI)/segments.length;
+
+  for(let i=0;i<segments.length;i++){
+    ctx.beginPath();
+    ctx.fillStyle=colors[i%2];
+
+    ctx.moveTo(150,150);
+    ctx.arc(150,150,150,i*arc,(i+1)*arc);
+    ctx.fill();
+
+    ctx.save();
+    ctx.translate(150,150);
+    ctx.rotate(i*arc+arc/2);
+    ctx.fillStyle="white";
+    ctx.font="14px Arial";
+    ctx.textAlign="right";
+    ctx.fillText(segments[i],130,5);
+    ctx.restore();
+  }
+}
+
+drawWheel();
+
+/* 🔊 SOUND */
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+const audioCtx = new AudioCtx();
+
+function spinSound(){
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+
+  osc.type="square";
+  osc.frequency.setValueAtTime(180,audioCtx.currentTime);
+  gain.gain.setValueAtTime(0.05,audioCtx.currentTime);
+
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+
+  osc.frequency.exponentialRampToValueAtTime(800,audioCtx.currentTime+5);
+
+  osc.start();
+  osc.stop(audioCtx.currentTime+5);
+}
+
+function stopSound(){
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+
+  osc.type="sine";
+  osc.frequency.setValueAtTime(600,audioCtx.currentTime);
+
+  gain.gain.setValueAtTime(0.1,audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+0.2);
+
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+
+  osc.start();
+  osc.stop(audioCtx.currentTime+0.2);
+}
+
+// 🎯 PERFECT FIX SPIN
+function spin(){
+  if(spinning) return;
+  spinning=true;
+
+  resultEl.className="result";
+  audioCtx.resume();
+
+  const arc=360/segments.length;
+
+  // 🔥 1. PICK RESULT FIRST (NO MATH BUG EVER)
+  const isWin = Math.random() < 0.1; // 10% win chance
+
+  let targetIndex;
+  if(isWin){
+    targetIndex = segments.indexOf("WIN");
+  }else{
+    targetIndex = Math.floor(Math.random()*11); // LOSE only
+  }
+
+  // 🔥 2. FORCE WHEEL TO LAND EXACTLY
+  const baseSpins = 6 * 360;
+  const offset = 360 - (targetIndex * arc + arc/2);
+
+  angle += baseSpins + offset;
+
+  canvas.style.transform=`rotate(${angle}deg)`;
+
+  spinSound();
+
+  setTimeout(()=>{
+
+    stopSound();
+
+    let res = segments[targetIndex];
+
+    if(res==="WIN"){
+      resultEl.textContent="🏆 YOU WON!";
+      resultEl.classList.add("win");
+    }else{
+      resultEl.textContent="❌ You lost!";
+      resultEl.classList.add("lose");
+    }
+
+    spinning=false;
+
+  },5000);
+}
+
+</script>
+
+</body>
+</html>
